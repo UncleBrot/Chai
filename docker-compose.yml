@@ -1,11 +1,13 @@
-version: '3.8'
-
 services:
   bot:
     build: .
     image: chai-bot:latest
     container_name: chai-discord-bot
     restart: unless-stopped
+    # Resource caps for a 1 GB RAM VM so the container can never freeze or OOM the host
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
     environment:
       - Discord_Token=${Discord_Token}
       - OWNER_ID=${OWNER_ID:-762609713610620948}

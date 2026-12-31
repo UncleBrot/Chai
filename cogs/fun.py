@@ -778,18 +778,23 @@ class FunCog(commands.Cog):
 
     @commands.command(name="tweet")
     async def tweet_prefix(self, ctx: commands.Context, *, text: str | None = None):
-        """Reply to any message with !tweet (or pass text) to turn it into a Tweet."""
+        """Reply to any message with `!tweet` or `hey Jarvis tweet that` (or pass text) to turn it into a Tweet."""
         async with ctx.typing():
             if ctx.message.reference:
                 replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
                 msg_text, att_url = await self._extract_message_tweet_inputs(replied)
-                if text:
+                cleaned = (text or "").strip().rstrip(".!?").lower()
+                if text and not (
+                    ctx.prefix
+                    and ctx.prefix.lower().startswith("hey")
+                    and cleaned in ("that", "this", "it")
+                ):
                     msg_text = text
                 author = replied.author
                 ts = replied.created_at
             else:
                 if not text and not ctx.message.attachments:
-                    await ctx.send("⚠️ Reply to a message with `!tweet` or type `!tweet <text>`.")
+                    await ctx.send("⚠️ Reply to a message with `!tweet` / `hey Jarvis tweet that`, or type `!tweet <text>`.")
                     return
                 msg_text = text or ""
                 att_url = ctx.message.attachments[0].url if ctx.message.attachments else None

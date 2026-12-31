@@ -99,6 +99,35 @@ async def get_blacklist() -> list[dict]:
         return [dict(r) for r in rows]
 
 
+async def get_ship(user1_id: int, user2_id: int) -> int | None:
+    """Return the saved compatibility percentage for two users, or None if not yet set."""
+    u1, u2 = min(user1_id, user2_id), max(user1_id, user2_id)
+    async with aiosqlite.connect(DB_PATH) as conn:
+        cursor = await conn.execute(
+            "SELECT percentage FROM ships WHERE user1_id = ? AND user2_id = ?",
+            (u1, u2),
+        )
+        row = await cursor.fetchone()
+        return row[0] if row is not None else None
+
+
+async def set_ship(user1_id: int, user2_id: int, percentage: int) -> int:
+    """Force-set (insert or overwrite) the saved compatibility percentage for two users."""
+    u1, u2 = min(user1_id, user2_id), max(user1_id, user2_id)
+    pct = max(0, min(100, int(percentage)))
+    async with aiosqlite.connect(DB_PATH) as conn:
+        await conn.execute(
+            """
+            INSERT INTO ships (user1_id, user2_id, percentage)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user1_id, user2_id) DO UPDATE SET percentage = excluded.percentage
+            """,
+            (u1, u2, pct),
+        )
+        await conn.commit()
+    return pct
+
+
 async def get_or_create_ship(user1_id: int, user2_id: int) -> int:
     """Return the saved compatibility percentage for two users, creating it if needed."""
     u1, u2 = min(user1_id, user2_id), max(user1_id, user2_id)

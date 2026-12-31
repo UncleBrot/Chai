@@ -1,4 +1,5 @@
 import os
+import re
 
 import aiohttp
 import discord
@@ -16,8 +17,20 @@ OWNER_ID = int(os.getenv("OWNER_ID", "762609713610620948"))
 intents = discord.Intents.default()
 intents.message_content = True  # required for prefix commands
 
+JARVIS_PREFIX_RE = re.compile(r"^hey[,\s]+jarvis(?:[,\s:]+)", re.IGNORECASE)
+
+
+def _get_command_prefix(_bot: commands.Bot, message: discord.Message) -> list[str]:
+    prefixes = ["!"]
+    match = JARVIS_PREFIX_RE.match(message.content)
+    if match:
+        prefixes.append(match.group(0))
+    return prefixes
+
+
 bot = commands.Bot(
-    command_prefix="!",
+    command_prefix=_get_command_prefix,
+    case_insensitive=True,
     intents=intents,
     owner_id=OWNER_ID,
     help_command=None,
@@ -209,11 +222,21 @@ class ReplyModal(discord.ui.Modal, title="Reply to Confession"):
 # Core logic
 # ---------------------------------------------------------------------------
 
+MAX_CONFESSION_IMAGE_BYTES = 25 * 1024 * 1024  # 25 MB cap to protect 1 GB RAM VM
+
+
 async def _resolve_confession_image_url(image: discord.Attachment | None) -> str | None:
     """Upload a confession attachment to Cloudflare R2 so it is permanently saved,
-    and return the R2 URL (falling back to the Discord attachment URL if R2 is not configured)."""
+    and return the R2 URL (falling back to the Discord attachment URL if R2 is not configured
+    or if the attachment exceeds the memory-safe upload cap)."""
     if image is None:
         return None
+    if image.size and image.size > MAX_CONFESSION_IMAGE_BYTES:
+        print(
+            f"Confession attachment too large ({image.size} bytes) for R2 upload; "
+            "falling back to Discord attachment URL."
+        )
+        return image.url
     try:
         img_bytes = await image.read()
         filename = image.filename or "confession.png"
@@ -222,9 +245,9 @@ async def _resolve_confession_image_url(image: discord.Attachment | None) -> str
         )
         r2_url = await upload_image_to_r2(img_bytes, filename, content_type)
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(r2_url, timeout=aiohttp.ClientTimeout(total=5)) as resp:
-                    await resp.read()
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
+                async with session.head(r2_url):
+                    pass
         except Exception:
             pass
         return r2_url
@@ -606,8 +629,8 @@ def build_public_help_embed() -> discord.Embed:
         name="🖼️ Image & GIF Manipulation (Works Anywhere)",
         value=(
             "`/caption` or `!caption <text>` — Add a white-bar caption to an image/GIF\n"
-            "`/gif` or `!gif` — Convert any image into a GIF (or right-click message → **Apps → Convert to GIF**)\n"
-            "`/tweet` or `!tweet` — Turn a message or reply into a Tweet (or right-click message → **Apps → Make it a Tweet**)"
+            "`/gif`, `!gif`, or `hey Jarvis clip that` — Convert a replied image into a GIF (or right-click → **Apps → Convert to GIF**)\n"
+            "`/tweet`, `!tweet`, or `hey Jarvis tweet that` — Turn a message or reply into a Tweet (or right-click → **Apps → Make it a Tweet**)"
         ),
         inline=False,
     )

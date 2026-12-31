@@ -79,6 +79,7 @@ def build_owner_help_embed(bot: commands.Bot) -> discord.Embed:
     embed.add_field(
         name="☁️ Storage & System",
         value=(
+            "`!setship <user1_id> <user2_id> <0-100>` — Force-set the saved `/ship` percentage for two users\n"
             "`!r2stats` — View Cloudflare R2 bucket file counts & storage usage\n"
             "`!sync` — Sync slash commands globally with Discord"
         ),
@@ -118,7 +119,9 @@ class OwnerCog(commands.Cog):
         if message.author.bot or message.guild is not None:
             return
         # Don't log owner commands executed in DMs
-        if message.author.id == get_owner_id() and message.content.startswith("!"):
+        if message.author.id == get_owner_id() and (
+            message.content.startswith("!") or message.content.lower().startswith("hey jarvis")
+        ):
             return
 
         log_channel_id = os.getenv("BOT_LOGS_ID", "").strip()
@@ -509,7 +512,61 @@ class OwnerCog(commands.Cog):
             await ctx.send(f"ℹ️ `{uid}` was not in the blacklist.")
 
     # ------------------------------------------------------------------
-    # 8. !r2stats
+    # 8. !setship <user1_id> <user2_id> <percentage>
+    # ------------------------------------------------------------------
+
+    @commands.command(name="setship", aliases=["forceship", "shipset", "rigship"])
+    async def setship_cmd(
+        self, ctx: commands.Context, user1_target: str, user2_target: str, percentage: str
+    ):
+        """Force-set the persisted /ship compatibility percentage (0-100) for two users."""
+        uid1 = _extract_id(user1_target)
+        uid2 = _extract_id(user2_target)
+        if not uid1 or not uid2:
+            await ctx.send("⚠️ Usage: `!setship <user1_id> <user2_id> <0-100>`")
+            return
+
+        cleaned_pct = percentage.strip().rstrip("%")
+        try:
+            pct = int(cleaned_pct)
+        except ValueError:
+            await ctx.send("⚠️ Percentage must be a whole number between `0` and `100`.")
+            return
+
+        if not (0 <= pct <= 100):
+            await ctx.send("⚠️ Percentage must be between `0` and `100`.")
+            return
+
+        old_pct = await db.get_ship(uid1, uid2)
+        saved_pct = await db.set_ship(uid1, uid2, pct)
+
+        async def _label(uid: int) -> str:
+            u = self.bot.get_user(uid)
+            if u is None:
+                try:
+                    u = await self.bot.fetch_user(uid)
+                except Exception:
+                    return f"`{uid}`"
+            return f"**{u}** (`{uid}`)"
+
+        label1 = await _label(uid1)
+        label2 = await _label(uid2)
+        filled = round(saved_pct / 10)
+        bar = "🟥" * filled + "⬛" * (10 - filled)
+        change_note = f"`{old_pct}%` → **`{saved_pct}%`**" if old_pct is not None else f"**`{saved_pct}%`** *(new)*"
+
+        embed = discord.Embed(
+            title="💘 Ship Percentage Forced",
+            description=(
+                f"{label1} × {label2}\n"
+                f"**Compatibility:** {change_note} `{bar}`"
+            ),
+            color=discord.Color.from_rgb(235, 69, 158),
+        )
+        await ctx.send(embed=embed)
+
+    # ------------------------------------------------------------------
+    # 9. !r2stats
     # ------------------------------------------------------------------
 
     @commands.command(name="r2stats", aliases=["r2"])

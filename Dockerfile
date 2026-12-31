@@ -2,6 +2,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# Keep glibc virtual memory arenas lean on small RAM VMs
+ENV MALLOC_ARENA_MAX=2 \
+    PYTHONUNBUFFERED=1
+
 # Install system dependencies (fonts for PIL caption rendering)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation \
