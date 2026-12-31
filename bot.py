@@ -17,7 +17,7 @@ OWNER_ID = int(os.getenv("OWNER_ID", "762609713610620948"))
 intents = discord.Intents.default()
 intents.message_content = True  # required for prefix commands
 
-JARVIS_PREFIX_RE = re.compile(r"^hey[,\s]+jarvis(?:[,\s:]+)", re.IGNORECASE)
+JARVIS_PREFIX_RE = re.compile(r"^(?:hey[,\s]+)?jarvis(?:[,\s:]+)", re.IGNORECASE)
 
 
 def _get_command_prefix(_bot: commands.Bot, message: discord.Message) -> list[str]:

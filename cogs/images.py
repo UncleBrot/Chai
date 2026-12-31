@@ -240,7 +240,7 @@ class ImagesCog(commands.Cog):
     async def caption_prefix(self, ctx: commands.Context, *, text: str):
         """Captions a replied image with a white bar and text at the top."""
         try:
-            if ctx.prefix and ctx.prefix.lower().startswith("hey"):
+            if ctx.prefix and "jarvis" in ctx.prefix.lower():
                 lowered = text.lower()
                 for filler in ("that ", "this ", "it "):
                     if lowered.startswith(filler):
@@ -261,7 +261,7 @@ class ImagesCog(commands.Cog):
                 r2_url = await self.handle_image_upload(
                     out_bytes, filename, is_animated, "Captioned Image", ctx.author.display_name, ctx.send
                 )
-                source = "hey Jarvis caption" if (ctx.prefix and ctx.prefix.lower().startswith("hey")) else "!caption (prefix)"
+                source = "hey Jarvis caption" if (ctx.prefix and "jarvis" in ctx.prefix.lower()) else "!caption (prefix)"
                 await self._log_gif(
                     ctx.author,
                     r2_url,
@@ -322,7 +322,7 @@ class ImagesCog(commands.Cog):
                 r2_url = await self.handle_image_upload(
                     out_bytes, filename, is_animated, "GIF Conversion", ctx.author.display_name, ctx.send
                 )
-                source = "hey Jarvis clip that" if (ctx.prefix and ctx.prefix.lower().startswith("hey")) else "!gif (prefix)"
+                source = "hey Jarvis clip that" if (ctx.prefix and "jarvis" in ctx.prefix.lower()) else "!gif (prefix)"
                 await self._log_gif(
                     ctx.author,
                     r2_url,

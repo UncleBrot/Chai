@@ -119,8 +119,12 @@ class OwnerCog(commands.Cog):
         if message.author.bot or message.guild is not None:
             return
         # Don't log owner commands executed in DMs
+        lower_content = message.content.lower()
         if message.author.id == get_owner_id() and (
-            message.content.startswith("!") or message.content.lower().startswith("hey jarvis")
+            message.content.startswith("!")
+            or lower_content.startswith("hey jarvis")
+            or lower_content.startswith("jarvis ")
+            or lower_content.startswith("jarvis,")
         ):
             return
 

@@ -786,7 +786,7 @@ class FunCog(commands.Cog):
                 cleaned = (text or "").strip().rstrip(".!?").lower()
                 if text and not (
                     ctx.prefix
-                    and ctx.prefix.lower().startswith("hey")
+                    and "jarvis" in ctx.prefix.lower()
                     and cleaned in ("that", "this", "it")
                 ):
                     msg_text = text
@@ -1440,6 +1440,32 @@ class FunCog(commands.Cog):
 
         embed = self._build_slap_embed(interaction.user, user, gif_url, anime_name)
         await interaction.followup.send(embed=embed)
+
+    # ------------------------------------------------------------------
+    # 16. jarvis aurafarm & jarvis messi or ronaldo
+    # ------------------------------------------------------------------
+
+    @commands.command(name="aurafarm", aliases=["aura"])
+    async def aurafarm_prefix(self, ctx: commands.Context, *, _args: str | None = None):
+        """Send the Aurabrot aura-farming GIF (`jarvis aurafarm` / `hey Jarvis aurafarm`)."""
+        embed = discord.Embed(color=discord.Color.dark_purple())
+        embed.set_image(url="https://image.unclebrot.xyz/Aurabrot.gif")
+        await ctx.send(embed=embed)
+
+    @commands.command(name="gujjar", aliases=["gujjarup"])
+    async def gujjar_prefix(self, ctx: commands.Context, *, _args: str | None = None):
+        """Send the Gujjar Up GIF (`hey Jarvis gujjar up` / `jarvis gujjar up`)."""
+        embed = discord.Embed(color=discord.Color.orange())
+        embed.set_image(url="https://image.unclebrot.xyz/aeef1e7d-66fd-44c8-8207-a8ed7119c679.gif")
+        await ctx.send(embed=embed)
+
+    @commands.command(name="messi", aliases=["ronaldo"])
+    async def messi_or_ronaldo_prefix(self, ctx: commands.Context, *, rest: str = ""):
+        """Respond 'Ronaldo' to `jarvis messi or ronaldo` (or `ronaldo or messi`)."""
+        lowered = rest.lower()
+        invoked = (ctx.invoked_with or "").lower()
+        if (invoked == "messi" and "ronaldo" in lowered) or (invoked == "ronaldo" and "messi" in lowered):
+            await ctx.send("Ronaldo")
 
 
 async def setup(bot: commands.Bot):
