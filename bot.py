@@ -18,6 +18,17 @@ intents = discord.Intents.default()
 intents.message_content = True  # required for prefix commands
 
 JARVIS_PREFIX_RE = re.compile(r"^(?:hey[,\s]+)?jarvis(?:[,\s:]+)", re.IGNORECASE)
+BARE_HEY_JARVIS_RE = re.compile(r"^hey[,\s]+jarvis[?!.]*$", re.IGNORECASE)
+JARVIS_ALLOWED_COMMANDS = frozenset({
+    "help",
+    "gif",       # alias: clip
+    "tweet",
+    "caption",
+    "slap",
+    "aurafarm",  # alias: aura
+    "gujjar",    # alias: gujjarup
+    "messi",     # alias: ronaldo
+})
 
 
 def _get_command_prefix(_bot: commands.Bot, message: discord.Message) -> list[str]:
@@ -43,6 +54,9 @@ bot = commands.Bot(
 
 @bot.check
 async def global_prefix_blacklist_check(ctx: commands.Context) -> bool:
+    if ctx.prefix and "jarvis" in ctx.prefix.lower():
+        if ctx.command is None or ctx.command.name not in JARVIS_ALLOWED_COMMANDS:
+            return False
     if ctx.author.id == OWNER_ID:
         return True
     return not db.is_blacklisted(ctx.author.id)
@@ -664,6 +678,49 @@ def build_public_help_embed() -> discord.Embed:
     return embed
 
 
+def build_jarvis_help_embed() -> discord.Embed:
+    embed = discord.Embed(
+        title="🤖 Jarvis Prefix Commands",
+        description="Use **`hey Jarvis`** or **`jarvis`** in chat with any of these commands:",
+        color=discord.Color.blue(),
+    )
+    if bot.user and bot.user.display_avatar:
+        embed.set_thumbnail(url=bot.user.display_avatar.url)
+
+    embed.add_field(
+        name="🖼️ Reply & Media Commands",
+        value=(
+            "`hey Jarvis clip that` — Convert a replied image into a GIF\n"
+            "`hey Jarvis tweet that` — Turn a replied message into a Tweet\n"
+            "`hey Jarvis caption that <text>` — Add a white-bar caption to a replied image/GIF"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🎉 Fun Jarvis Commands",
+        value=(
+            "`hey Jarvis slap @user` — Slap a user with a random anime slap GIF\n"
+            "`jarvis aurafarm` — Send the Aurabrot GIF\n"
+            "`hey Jarvis gujjar up` — Send the Gujjar Up GIF\n"
+            "`jarvis messi or ronaldo` — Settle the GOAT debate"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="Use !help or /help to see all other bot commands")
+    return embed
+
+
+@bot.listen("on_message")
+async def on_bare_hey_jarvis(message: discord.Message):
+    if message.author.bot:
+        return
+    if not BARE_HEY_JARVIS_RE.match(message.content.strip()):
+        return
+    if message.author.id != OWNER_ID and db.is_blacklisted(message.author.id):
+        return
+    await message.channel.send(embed=build_jarvis_help_embed())
+
+
 @bot.tree.command(name="help", description="View all available bot commands")
 @app_commands.allowed_installs(guilds=True, users=True)
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -680,7 +737,9 @@ async def help_slash(interaction: discord.Interaction):
 async def help_prefix(ctx: commands.Context, *, _args: str | None = None):
     from cogs.owner import build_owner_help_embed, get_owner_id
 
-    if ctx.guild is None and ctx.author.id == get_owner_id():
+    if ctx.prefix and "jarvis" in ctx.prefix.lower():
+        await ctx.send(embed=build_jarvis_help_embed())
+    elif ctx.guild is None and ctx.author.id == get_owner_id():
         await ctx.send(embed=build_owner_help_embed(bot))
     else:
         await ctx.send(embed=build_public_help_embed())
