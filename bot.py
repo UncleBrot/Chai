@@ -651,6 +651,7 @@ def build_public_help_embed() -> discord.Embed:
         name="🎉 Fun, Social & Utilities (Works Anywhere)",
         value=(
             "`/ship <user1> [user2]` — Check compatibility between two users (permanently saved!)\n"
+            "`/slap <user>`, `!slap @user`, or `hey Jarvis slap @user` — Send a random anime slap GIF\n"
             "`/rizz <user>` — Send a pickup line to a user\n"
             "`/roast <user>` — Roast a user\n"
             "`/corporate` — Generate a corporate BS buzzword phrase\n"
@@ -659,7 +660,7 @@ def build_public_help_embed() -> discord.Embed:
         ),
         inline=False,
     )
-    embed.set_footer(text="Install Chai to your account ('Add to My Apps') to use commands in any DM or server!")
+    embed.set_footer(text="Use !help, /help, or 'hey Jarvis help' anytime • Add to My Apps to use Chai anywhere!")
     return embed
 
 
@@ -675,8 +676,8 @@ async def help_slash(interaction: discord.Interaction):
         await interaction.response.send_message(embed=build_public_help_embed())
 
 
-@bot.command(name="help")
-async def help_prefix(ctx: commands.Context):
+@bot.command(name="help", aliases=["help?"])
+async def help_prefix(ctx: commands.Context, *, _args: str | None = None):
     from cogs.owner import build_owner_help_embed, get_owner_id
 
     if ctx.guild is None and ctx.author.id == get_owner_id():

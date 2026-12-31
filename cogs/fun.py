@@ -1322,6 +1322,118 @@ class FunCog(commands.Cog):
         embed.set_image(url="attachment://simpcard.png")
         await interaction.followup.send(embed=embed, file=file)
 
+    # ------------------------------------------------------------------
+    # 15. hey Jarvis slap / !slap / /slap (Random Anime Slap GIF)
+    # ------------------------------------------------------------------
+
+    async def _get_anime_slap_gif(self) -> tuple[str | None, str | None]:
+        """Fetch a random SFW anime slap GIF URL (and optional anime title) with 3-way API fallback."""
+        providers = ["nekos_best", "otakugifs", "nekos_life"]
+        random.shuffle(providers)
+
+        for provider in providers:
+            if provider == "nekos_best":
+                data = await self._fetch_json(
+                    "https://nekos.best/api/v2/slap",
+                    headers={"User-Agent": "ChaiDiscordBot/1.0"},
+                )
+                if isinstance(data, dict):
+                    results = data.get("results")
+                    if isinstance(results, list) and results and isinstance(results[0], dict):
+                        url = results[0].get("url")
+                        if url:
+                            return url, results[0].get("anime_name")
+            elif provider == "otakugifs":
+                data = await self._fetch_json("https://api.otakugifs.xyz/gif?reaction=slap")
+                if isinstance(data, dict) and data.get("url"):
+                    return data["url"], None
+            elif provider == "nekos_life":
+                data = await self._fetch_json("https://nekos.life/api/v2/img/slap")
+                if isinstance(data, dict) and data.get("url"):
+                    return data["url"], None
+
+        return None, None
+
+    def _build_slap_embed(
+        self,
+        actor: discord.User | discord.Member,
+        target: discord.User | discord.Member,
+        gif_url: str,
+        anime_name: str | None = None,
+    ) -> discord.Embed:
+        if actor.id == target.id:
+            desc = f"💥 **{actor.display_name}** slapped themselves! Why though?"
+        elif self.bot.user and target.id == self.bot.user.id:
+            desc = f"💥 **{actor.display_name}** tried to slap **{target.display_name}**! Rude."
+        else:
+            desc = f"💥 **{actor.display_name}** slapped {target.mention}!"
+
+        embed = discord.Embed(
+            description=desc,
+            color=discord.Color.red(),
+        )
+        embed.set_image(url=gif_url)
+        if anime_name:
+            embed.set_footer(text=f"Anime: {anime_name}")
+        return embed
+
+    @commands.command(name="slap")
+    async def slap_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Slap a user with a random anime slap GIF (`hey Jarvis slap @user` or `!slap @user`)."""
+        target: discord.User | discord.Member | None = None
+
+        if ctx.message.mentions:
+            target = ctx.message.mentions[0]
+        elif target_arg:
+            id_match = re.search(r"([0-9]{15,22})", target_arg)
+            if id_match:
+                uid = int(id_match.group(1))
+                target = ctx.guild.get_member(uid) if ctx.guild else None
+                if target is None:
+                    target = self.bot.get_user(uid)
+                    if target is None:
+                        try:
+                            target = await self.bot.fetch_user(uid)
+                        except Exception:
+                            target = None
+
+        if target is None and ctx.message.reference:
+            try:
+                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+                target = replied.author
+            except Exception:
+                target = None
+
+        if target is None and target_arg and ctx.guild:
+            target = ctx.guild.get_member_named(target_arg.strip())
+
+        if target is None:
+            await ctx.send("⚠️ Mention someone (e.g. `hey Jarvis slap @user`) or reply to their message!")
+            return
+
+        async with ctx.typing():
+            gif_url, anime_name = await self._get_anime_slap_gif()
+            if not gif_url:
+                await ctx.send("⚠️ Couldn't fetch an anime slap GIF right now. Try again in a moment!")
+                return
+
+            embed = self._build_slap_embed(ctx.author, target, gif_url, anime_name)
+            await ctx.send(embed=embed)
+
+    @app_commands.command(name="slap", description="Slap a user with a random anime slap GIF")
+    @app_commands.describe(user="The user to slap")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def slap_slash(self, interaction: discord.Interaction, user: discord.User):
+        await interaction.response.defer()
+        gif_url, anime_name = await self._get_anime_slap_gif()
+        if not gif_url:
+            await interaction.followup.send("⚠️ Couldn't fetch an anime slap GIF right now. Try again in a moment!")
+            return
+
+        embed = self._build_slap_embed(interaction.user, user, gif_url, anime_name)
+        await interaction.followup.send(embed=embed)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(FunCog(bot))
