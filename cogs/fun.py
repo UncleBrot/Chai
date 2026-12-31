@@ -1361,8 +1361,15 @@ class FunCog(commands.Cog):
         gif_url: str,
         anime_name: str | None = None,
     ) -> discord.Embed:
+        owner_id = self.bot.owner_id
+        if owner_id is None:
+            raw_owner = os.getenv("OWNER_ID", "762609713610620948").strip()
+            owner_id = int(raw_owner) if raw_owner.isdigit() else 762609713610620948
+
         if actor.id == target.id:
             desc = f"💥 **{actor.display_name}** slapped themselves! Why though?"
+        elif target.id == owner_id:
+            desc = f"🛡️ Nice try! You can't slap my creator — {actor.mention} slapped themselves instead! 💥"
         elif self.bot.user and target.id == self.bot.user.id:
             desc = f"💥 **{actor.display_name}** tried to slap **{target.display_name}**! Rude."
         else:
