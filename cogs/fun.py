@@ -1251,8 +1251,16 @@ class FunCog(commands.Cog):
     # 12. /horny & hey Jarvis horny (Some Random API /canvas/misc/horny)
     # ------------------------------------------------------------------
 
-    async def _send_horny(self, target: discord.User | discord.Member, send_func):
-        av_url = self._get_png_avatar_url(target)
+    async def _send_horny(
+        self,
+        actor: discord.User | discord.Member,
+        target: discord.User | discord.Member,
+        send_func,
+    ):
+        reflected = target.id == self._get_owner_id() and actor.id != self._get_owner_id()
+        effective_target = actor if reflected else target
+
+        av_url = self._get_png_avatar_url(effective_target)
         api_url = f"https://api.some-random-api.com/canvas/misc/horny?{urllib.parse.urlencode({'avatar': av_url})}"
         img_bytes = await self._fetch_bytes(api_url)
         if not img_bytes:
@@ -1261,7 +1269,12 @@ class FunCog(commands.Cog):
 
         file = discord.File(fp=io.BytesIO(img_bytes), filename="horny.png")
         embed = discord.Embed(
-            title=f"🪪 {target.display_name}'s Horny License",
+            title=f"🪪 {effective_target.display_name}'s Horny License",
+            description=(
+                f"🛡️ Nice try! You can't use that on my creator — {actor.mention} gets the Horny License instead!"
+                if reflected
+                else None
+            ),
             color=discord.Color.from_rgb(255, 105, 180),
         )
         embed.set_image(url="attachment://horny.png")
@@ -1273,14 +1286,14 @@ class FunCog(commands.Cog):
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def horny_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
         await interaction.response.defer()
-        await self._send_horny(user or interaction.user, interaction.followup.send)
+        await self._send_horny(interaction.user, user or interaction.user, interaction.followup.send)
 
     @commands.command(name="horny", aliases=["horney"])
     async def horny_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
         """Grant a Horny License card (`hey Jarvis horny @user` or reply)."""
         target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
         async with ctx.typing():
-            await self._send_horny(target, ctx.send)
+            await self._send_horny(ctx.author, target, ctx.send)
 
     # ------------------------------------------------------------------
     # 13. /stupid (Some Random API /canvas/misc/its-so-stupid)
@@ -1318,8 +1331,16 @@ class FunCog(commands.Cog):
     # 14. /simpcard & hey Jarvis simpcard (Some Random API /canvas/misc/simpcard)
     # ------------------------------------------------------------------
 
-    async def _send_simpcard(self, target: discord.User | discord.Member, send_func):
-        av_url = self._get_png_avatar_url(target)
+    async def _send_simpcard(
+        self,
+        actor: discord.User | discord.Member,
+        target: discord.User | discord.Member,
+        send_func,
+    ):
+        reflected = target.id == self._get_owner_id() and actor.id != self._get_owner_id()
+        effective_target = actor if reflected else target
+
+        av_url = self._get_png_avatar_url(effective_target)
         api_url = f"https://api.some-random-api.com/canvas/misc/simpcard?{urllib.parse.urlencode({'avatar': av_url})}"
         img_bytes = await self._fetch_bytes(api_url)
         if not img_bytes:
@@ -1328,7 +1349,12 @@ class FunCog(commands.Cog):
 
         file = discord.File(fp=io.BytesIO(img_bytes), filename="simpcard.png")
         embed = discord.Embed(
-            title=f"🪪 {target.display_name}'s Official Simp Card",
+            title=f"🪪 {effective_target.display_name}'s Official Simp Card",
+            description=(
+                f"🛡️ Nice try! You can't give my creator a Simp Card — {actor.mention} gets it instead!"
+                if reflected
+                else None
+            ),
             color=discord.Color.from_rgb(235, 69, 158),
         )
         embed.set_image(url="attachment://simpcard.png")
@@ -1340,14 +1366,14 @@ class FunCog(commands.Cog):
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def simpcard_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
         await interaction.response.defer()
-        await self._send_simpcard(user or interaction.user, interaction.followup.send)
+        await self._send_simpcard(interaction.user, user or interaction.user, interaction.followup.send)
 
     @commands.command(name="simpcard", aliases=["simp"])
     async def simpcard_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
         """Grant an Official Simp Card (`hey Jarvis simpcard @user` or reply)."""
         target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
         async with ctx.typing():
-            await self._send_simpcard(target, ctx.send)
+            await self._send_simpcard(ctx.author, target, ctx.send)
 
     # ------------------------------------------------------------------
     # Shared target-user & owner helpers for Jarvis commands
@@ -1639,16 +1665,16 @@ class FunCog(commands.Cog):
 
         if "horny" in lowered or "horney" in lowered:
             async with ctx.typing():
-                await self._send_horny(target, ctx.send)
+                await self._send_horny(ctx.author, target, ctx.send)
         elif "wasted" in lowered or "waste" in lowered:
             async with ctx.typing():
                 await self._send_wasted(target, ctx.send)
         elif "simp" in lowered:
             async with ctx.typing():
-                await self._send_simpcard(target, ctx.send)
+                await self._send_simpcard(ctx.author, target, ctx.send)
         elif "trash" in lowered:
             async with ctx.typing():
-                await self._send_nekobot_pfp(target, "trash", f"🗑️ {target.display_name}", ctx.send)
+                await self._send_trash(ctx.author, target, ctx.send)
         elif "threat" in lowered:
             async with ctx.typing():
                 await self._send_nekobot_pfp(target, "threats", f"⚠️ Biggest Threat: {target.display_name}", ctx.send)
@@ -1667,10 +1693,10 @@ class FunCog(commands.Cog):
 
         if "simp" in lowered:
             async with ctx.typing():
-                await self._send_simpcard(target, ctx.send)
+                await self._send_simpcard(ctx.author, target, ctx.send)
         elif "horny" in lowered or "horney" in lowered:
             async with ctx.typing():
-                await self._send_horny(target, ctx.send)
+                await self._send_horny(ctx.author, target, ctx.send)
         elif "baguette" in lowered:
             async with ctx.typing():
                 await self._send_nekobot_pfp(target, "baguette", "🥖 Baguette", ctx.send)
@@ -1922,6 +1948,7 @@ class FunCog(commands.Cog):
         title: str,
         send_func,
         custom_image_url: str | None = None,
+        description: str | None = None,
     ):
         img_url = custom_image_url or self._get_png_avatar_url(target)
         param_key = "image" if gen_type == "deepfry" else "url"
@@ -1932,9 +1959,30 @@ class FunCog(commands.Cog):
             await send_func("⚠️ Failed to generate that image right now. Please try again in a moment.")
             return
 
-        embed = discord.Embed(title=title, color=discord.Color.blurple())
+        embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
         embed.set_image(url=data["message"])
         await send_func(embed=embed)
+
+    async def _send_trash(
+        self,
+        actor: discord.User | discord.Member,
+        target: discord.User | discord.Member,
+        send_func,
+    ):
+        reflected = target.id == self._get_owner_id() and actor.id != self._get_owner_id()
+        effective_target = actor if reflected else target
+        desc = (
+            f"🛡️ Nice try! You can't call my creator trash — {actor.mention} goes in the trash instead!"
+            if reflected
+            else None
+        )
+        await self._send_nekobot_pfp(
+            effective_target,
+            "trash",
+            f"🗑️ {effective_target.display_name}",
+            send_func,
+            description=desc,
+        )
 
     @commands.command(name="baguette")
     async def baguette_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
@@ -1971,7 +2019,7 @@ class FunCog(commands.Cog):
         """Put a user's PFP in the trash meme (`hey Jarvis trash @user`)."""
         target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
         async with ctx.typing():
-            await self._send_nekobot_pfp(target, "trash", f"🗑️ {target.display_name}", ctx.send)
+            await self._send_trash(ctx.author, target, ctx.send)
 
     @commands.command(name="threat", aliases=["threats"])
     async def threat_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
