@@ -25,6 +25,26 @@ JARVIS_ALLOWED_COMMANDS = frozenset({
     "tweet",
     "caption",
     "slap",
+    "blush",
+    "pat",
+    "bonk",
+    "hug",
+    "bite",
+    "yeet",
+    "kick",
+    "act",       # alias: actcute (`hey Jarvis act cute`)
+    "age",       # alias: guess (`hey Jarvis age`, `hey Jarvis guess age`)
+    "insult",
+    "translate",
+    "wasted",    # alias: waste
+    "horny",     # alias: horney
+    "simpcard",  # alias: simp
+    "make",      # `hey Jarvis make them horney / wasted / simpcard`
+    "give",      # `hey Jarvis give them a simp card / horny license / baguette`
+    "baguette",
+    "deepfry",
+    "trash",
+    "threat",    # alias: threats
     "aurafarm",  # alias: aura
     "gujjar",    # alias: gujjarup
     "messi",     # alias: ronaldo
@@ -649,15 +669,13 @@ def build_public_help_embed() -> discord.Embed:
         inline=False,
     )
     embed.add_field(
-        name="🎭 Canvas & Meme Overlays (Works Anywhere)",
+        name="🎭 Canvas, PFP & Meme Overlays (Works Anywhere)",
         value=(
             "`/petpet [user]` — Animated PetPet GIF of a user's avatar\n"
             "`/amongus [user] [impostor]` — Eject a user into space (Among Us GIF)\n"
-            "`/wasted [user]` — GTA Wasted overlay on a user's avatar\n"
-            "`/wanted [user]` — Put a user on a Wanted poster\n"
-            "`/horny [user]` — Grant a Horny License card\n"
-            "`/simpcard [user]` — Generate an official Simp Card\n"
-            "`/stupid <text> [user]` — Generate an 'Oh no, it's so stupid' meme"
+            "`/wasted [user]` • `/horny [user]` • `/simpcard [user]` — Overlays & license cards *(also `hey Jarvis`)*\n"
+            "`/wanted [user]` • `/stupid <text> [user]` — Wanted poster & 'so stupid' meme\n"
+            "`hey Jarvis baguette / deepfry / trash / threat @user` — PFP meme generators"
         ),
         inline=False,
     )
@@ -665,16 +683,16 @@ def build_public_help_embed() -> discord.Embed:
         name="🎉 Fun, Social & Utilities (Works Anywhere)",
         value=(
             "`/ship <user1> [user2]` — Check compatibility between two users (permanently saved!)\n"
-            "`/slap <user>`, `!slap @user`, or `hey Jarvis slap @user` — Send a random anime slap GIF\n"
-            "`/rizz <user>` — Send a pickup line to a user\n"
-            "`/roast <user>` — Roast a user\n"
-            "`/corporate` — Generate a corporate BS buzzword phrase\n"
-            "`/cat` • `/duck` • `/capybara` — Random animal pictures\n"
+            "`/age [user] [name]` — Guess a user's or name's age via Agify *(also `hey Jarvis age`)*\n"
+            "`/insult <user>` • `/roast <user>` • `/rizz <user>` — Insults, roasts & pickup lines\n"
+            "`/slap <user>` — Anime slap GIF *(plus `hey Jarvis`: `blush`, `pat`, `bonk`, `hug`, `bite`, `yeet`, `kick`)*\n"
+            "`hey Jarvis translate that [to lang]` — Translate any replied message\n"
+            "`/corporate` • `/cat` • `/duck` • `/capybara` — Corporate BS & animal pics\n"
             "`/steal <emoji>` or `!steal <emoji>` — *(Server Only)* Steal a custom emoji to this server"
         ),
         inline=False,
     )
-    embed.set_footer(text="Use !help, /help, or 'hey Jarvis help' anytime • Add to My Apps to use Chai anywhere!")
+    embed.set_footer(text="Say 'hey Jarvis' for Jarvis commands • Add to My Apps to use Chai anywhere!")
     return embed
 
 
@@ -688,25 +706,46 @@ def build_jarvis_help_embed() -> discord.Embed:
         embed.set_thumbnail(url=bot.user.display_avatar.url)
 
     embed.add_field(
-        name="🖼️ Reply & Media Commands",
+        name="🖼️ Reply & Utility",
         value=(
             "`hey Jarvis clip that` — Convert a replied image into a GIF\n"
             "`hey Jarvis tweet that` — Turn a replied message into a Tweet\n"
-            "`hey Jarvis caption that <text>` — Add a white-bar caption to a replied image/GIF"
+            "`hey Jarvis caption that <text>` — Add a caption bar to a replied image/GIF\n"
+            "`hey Jarvis translate that [to lang]` — Translate a replied message\n"
+            "`hey Jarvis age [@user | name]` — Guess someone's age (Agify)"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🎉 Fun Jarvis Commands",
+        name="🎨 PFP & Meme Cards",
         value=(
-            "`hey Jarvis slap @user` — Slap a user with a random anime slap GIF\n"
-            "`jarvis aurafarm` — Send the Aurabrot GIF\n"
-            "`hey Jarvis gujjar up` — Send the Gujjar Up GIF\n"
+            "`hey Jarvis make them horney` / `horny @user` — Horny License card\n"
+            "`hey Jarvis give them a simp card` / `simpcard @user` — Official Simp Card\n"
+            "`hey Jarvis make them wasted` / `wasted @user` — GTA Wasted overlay\n"
+            "`hey Jarvis baguette @user` • `deepfry [@user/reply]` — Baguette & Deepfry\n"
+            "`hey Jarvis trash @user` • `threat @user` — Trash & 3 Biggest Threats memes"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="⚡ Anime Reactions & Banter",
+        value=(
+            "`hey Jarvis slap @user` • `insult @user` — *(Owner protected!)*\n"
+            "`hey Jarvis blush` — Anime blush reaction\n"
+            "`hey Jarvis pat` • `bonk` • `hug` • `bite` • `yeet` • `kick` `@user`"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="✨ Specials",
+        value=(
+            "`hey Jarvis act cute` — Sends a random cat picture\n"
+            "`jarvis aurafarm` • `hey Jarvis gujjar up` — Signature GIFs\n"
             "`jarvis messi or ronaldo` — Settle the GOAT debate"
         ),
         inline=False,
     )
-    embed.set_footer(text="Use !help or /help to see all other bot commands")
+    embed.set_footer(text="Use !help or /help to see all slash & bot commands")
     return embed
 
 

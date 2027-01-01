@@ -1,14 +1,19 @@
 # Chai — Discord Bot
 
-A multi-purpose Discord bot built with `discord.py`, featuring anonymous confessions, image & GIF manipulation, meme/canvas generators, User-Installable App ("Use Anywhere") support, owner DM controls, and Cloudflare R2 integration. Deployable in one click via Portainer.
+A multi-purpose Discord bot built with `discord.py`, featuring a conversational **`hey Jarvis`** secondary prefix, anonymous confessions, memory-safe image & GIF manipulation, PFP meme generators, anime reactions, User-Installable App ("Use Anywhere") support, owner DM controls, and Cloudflare R2 integration. Deployable in one click via Portainer (tuned to run safely on a 1 GB RAM VM).
 
 ---
 
 ## Features
 
+### 🤖 Conversational `hey Jarvis` / `jarvis` Prefix
+- Trigger Jarvis commands naturally in chat with **`hey Jarvis ...`** or **`jarvis ...`** (case-insensitive).
+- Say **`hey Jarvis`** or **`hey Jarvis help`** to display a dedicated embed listing only Jarvis prefix commands.
+- Supports natural reply-based commands like **`hey Jarvis clip that`**, **`hey Jarvis tweet that`**, **`hey Jarvis translate that`**, **`hey Jarvis make them horney`**, and **`hey Jarvis give them a simp card`**.
+
 ### 💌 Anonymous Confessions
 - Users can submit anonymous confessions via `/confess` or the persistent **Confess** button.
-- Supports optional **image attachments** inside both confessions and replies — confession images are automatically uploaded to and permanently saved on **Cloudflare R2**.
+- Supports optional **image attachments** inside both confessions and replies — confession images (up to 25 MB) are automatically uploaded to and permanently saved on **Cloudflare R2**.
 - Confessions are posted as rich embeds in a configured channel.
 - Anonymous **replies** are supported via threads — the OP is labeled `(OP)` if they reply to their own confession.
 - **Per-Server Moderator Logging** — a configurable log channel per server records who sent each confession and reply (with jump links).
@@ -18,24 +23,27 @@ A multi-purpose Discord bot built with `discord.py`, featuring anonymous confess
 - Supports both **Guild Install** (added to a server) and **User Install** (**Add to My Apps**).
 - Users who install the bot to their account can run image, meme, and fun slash commands — as well as right-click message context menus (**Make it a Tweet** and **Convert to GIF**) — inside **1-on-1 DMs, Group DMs, and any server**.
 
-### 🖼️ Image & GIF Commands
-- **`!caption` / `/caption`** — Adds a classic white-bar caption to any static image or animated GIF.
-- **`!gif` / `/gif` / Right-Click → Apps → Convert to GIF** — Converts any image to a GIF.
-- Outputs are automatically compressed, uploaded to **Cloudflare R2**, and sent as embeds (falling back to Discord file attachments if R2 is not configured).
+### 🖼️ Memory-Safe Image & GIF Manipulation
+- **`!caption` / `/caption` / `hey Jarvis caption that <text>`** — Adds a classic white-bar caption to any static image or animated GIF.
+- **`!gif` / `/gif` / `hey Jarvis clip that` / Right-Click → Apps → Convert to GIF** — Converts any image to a GIF (existing GIFs ≤ 25 MB pass straight through to Cloudflare R2 without re-encoding).
+- **Built-in VM Protection & Fallbacks:**
+  - Streaming download byte caps (10 MB max for Pillow processing, 25 MB max for direct GIF → R2 pass-through).
+  - Runs Pillow inside an **isolated spawned subprocess** (`utils/image_worker.py`) with a memory limit, 25s timeout, 1-at-a-time queue, upfront downscaling, and frame-skipping so oversized files can never crash your VM.
+  - Docker container capped at `512m` RAM (`memswap_limit: 512m`) and `1.0` CPU in `docker-compose.yml`.
 - Every image conversion is logged to `img_log_id` with the user, user ID, command source, server name, and server ID.
 
-### 🎭 Memes, Canvas & Fun Commands
-- **Tweets (`!tweet` / `/tweet` / Right-Click → Apps → Make it a Tweet)** — Turns any message, reply, or text into a dark/light X (Twitter) screenshot with the user's avatar, display name, and username.
-- **Canvas & Animated Overlays** — `/petpet`, `/amongus` (animated ejection GIF), `/wasted`, `/horny`, `/stupid`, `/simpcard`, and `/wanted`.
-- **Persistent `/ship` Compatibility** — Ships two users together with a custom compatibility banner; the percentage is permanently saved in SQLite so the same pair always gets their destined score.
-- **Social & Animals** — `/rizz`, `/roast`, `/corporate`, `/cat`, `/duck`, `/capybara`.
-- **Emoji Stealer (`!steal` / `/steal`)** — Steals any custom static or animated emoji from another server and adds it to yours.
+### 🎭 Memes, PFP Overlays, Anime Reactions & Utilities
+- **Tweets (`!tweet` / `/tweet` / `hey Jarvis tweet that` / Right-Click → Apps → Make it a Tweet)** — Turns any message, reply, or text into a dark/light X (Twitter) screenshot.
+- **PFP Manipulation & Canvas Cards** — `/petpet`, `/amongus`, `/wanted`, `/stupid`, plus slash & `hey Jarvis` versions of **`wasted`**, **`horny`**, **`simpcard`**, and NekoBot PFP memes (**`baguette`**, **`deepfry`**, **`trash`**, **`threat`**).
+- **Anime Reactions (`hey Jarvis`)** — **`slap`** *(also `/slap`, owner-protected!)*, **`blush`**, **`pat`**, **`bonk`**, **`hug`**, **`bite`**, **`yeet`**, and **`kick`**.
+- **Fun, Social & API Utilities** — Persistent `/ship` compatibility, **`/age`** / **`hey Jarvis age`** (Agify age guesser), **`/insult`** / **`hey Jarvis insult`** (Evil Insult API, owner-protected!), **`hey Jarvis translate that`** (MyMemory Translate), `/rizz`, `/roast`, `/corporate`, `/cat` (`hey Jarvis act cute`), `/duck`, `/capybara`, `/steal`, plus signature Jarvis specials (`jarvis aurafarm`, `hey Jarvis gujjar up`, `jarvis messi or ronaldo`).
 
 ### 👑 Owner-Exclusive DM Control Panel & Global Blacklist
 - Locked to `OWNER_ID` and **restricted strictly to the bot's Direct Messages**:
   - Puppet messaging (`!say`, `!dm`, and webhook `!impersonate`)
   - Server management (`!servers`, `!channels`, `!getinvite`, `!leaveserver`)
-  - Global user blacklist (`!blacklist add/remove/list`, `!unblacklist`) enforced across all prefix commands, slash commands, and confession buttons
+  - Global user blacklist (`!blacklist add/remove/list`, `!unblacklist`) enforced across all prefix commands, Jarvis commands, slash commands, and confession buttons
+  - Force-set persisted `/ship` compatibility scores (`!setship <user1_id> <user2_id> <0-100>`)
   - Live Cloudflare R2 storage analytics (`!r2stats`)
 - All incoming DMs sent to the bot by users are logged to `BOT_LOGS_ID` so the owner can view and reply to them with `!dm`.
 
@@ -46,7 +54,7 @@ A multi-purpose Discord bot built with `discord.py`, featuring anonymous confess
 ### 1. Prerequisites
 - Create a Discord Bot on the [Discord Developer Portal](https://discord.com/developers/applications).
 - Get your bot token.
-- Enable the **Message Content** privileged intent (required for prefix commands like `!caption`, `!gif`, `!tweet`, `!steal`, and owner DM commands).
+- Enable the **Message Content** privileged intent (required for `!` prefix commands, `hey Jarvis` commands, and owner DM commands).
 - **Enable User Install ("Use Anywhere")**:
   1. In the Developer Portal, go to the **Installation** tab.
   2. Under **Installation Contexts**, check both **User Install** and **Guild Install**.
@@ -75,7 +83,7 @@ cp .env.example .env
 
 > **Important for Self-Hosters:** Make sure to change `OWNER_ID` (and `BOT_LOGS_ID` / `G_CONFESSION_LOG`) in your `.env` or Portainer environment variables to your own Discord User ID and log channel IDs.
 >
-> R2 variables are optional. If not set, image outputs fall back to Discord file attachments.
+> R2 variables are optional. If not set, image outputs (up to 8 MB) fall back to Discord file attachments.
 
 ### 3. Running with Docker / Portainer (Recommended)
 
@@ -98,6 +106,33 @@ python bot.py
 
 ## Commands
 
+### 🤖 `hey Jarvis` / `jarvis` Prefix Commands
+Say **`hey Jarvis`** (or **`hey Jarvis help`**) in chat to see this list at any time:
+
+| Command | Description |
+|---|---|
+| `hey Jarvis` / `hey Jarvis help` | Show the Jarvis-only prefix commands embed |
+| `hey Jarvis clip that` | Convert a replied image into a GIF (uploads existing GIFs ≤ 25 MB straight to R2) |
+| `hey Jarvis tweet that` | Turn a replied message into a Tweet |
+| `hey Jarvis caption that <text>` | Add a white-bar caption to a replied image or GIF |
+| `hey Jarvis translate that [to <lang>]` | Translate any replied message (or text) via MyMemory Translate (defaults to English) |
+| `hey Jarvis age [@user \| name]` | Guess a user's or name's age via Agify |
+| `hey Jarvis insult @user` | Send a savage Evil Insult *(protected against `OWNER_ID` — reflects back on sender!)* |
+| `hey Jarvis slap @user` | Send a random anime slap GIF *(protected against `OWNER_ID` — reflects back on sender!)* |
+| `hey Jarvis blush` | Send a random anime blush reaction GIF |
+| `hey Jarvis pat / bonk / hug / bite / yeet / kick @user` | Send random anime reaction GIFs targeting a user (or replied message) |
+| `hey Jarvis make them horney` / `horny @user` | Grant a Horny License card |
+| `hey Jarvis give them a simp card` / `simpcard @user` | Generate an Official Simp Card |
+| `hey Jarvis make them wasted` / `wasted @user` | Apply the GTA Wasted overlay |
+| `hey Jarvis baguette @user` | Put a user's PFP into the anime baguette meme |
+| `hey Jarvis deepfry [@user \| reply]` | Deep-fry a user's PFP or a replied image |
+| `hey Jarvis trash @user` | Put a user's PFP in the trash meme |
+| `hey Jarvis threat @user` | Put a user's PFP in the "3 Biggest Threats" meme |
+| `hey Jarvis act cute` | Send a random cat picture |
+| `jarvis aurafarm` | Send the Aurabrot GIF |
+| `hey Jarvis gujjar up` | Send the Gujjar Up GIF |
+| `jarvis messi or ronaldo` | Settle the GOAT debate |
+
 ### 💌 Confession Commands (Server Only)
 | Command | Description |
 |---|---|
@@ -106,13 +141,16 @@ python bot.py
 | **Confess** button | Persistent button under confession messages to submit a new confession |
 | **Reply** button | Persistent button to reply anonymously inside a confession thread |
 
-### 🖼️ Image, Meme & Fun Commands (Works in Servers & DMs via User Install)
+### 🖼️ Slash, Image, Meme & Fun Commands (Works in Servers & DMs via User Install)
 | Command | Description |
 |---|---|
-| `/help` / `!help` | Display the rich help embed with all public commands |
+| `/help` / `!help` | Display the full public help embed (or owner help embed in owner DMs) |
 | `/caption` / `!caption <text>` | Caption an image or GIF with a classic white bar |
 | `/gif` / `!gif` / **Apps → Convert to GIF** | Convert any image to a GIF (uploaded to Cloudflare R2) |
 | `/tweet` / `!tweet` / **Apps → Make it a Tweet** | Turn a message, reply, or text into a dark/light Tweet |
+| `/age [user] [name]` | Guess a user's or first name's age using `agify.io` |
+| `/insult <user>` | Send an Evil Insult *(protected against `OWNER_ID`)* |
+| `/slap <user>` | Send a random anime slap GIF *(protected against `OWNER_ID`)* |
 | `/petpet [user]` | Generate an animated PetPet GIF of a user's avatar |
 | `/amongus [user] [impostor]` | Eject a user into space (Among Us Impostor GIF) |
 | `/wasted [user]` | Apply the GTA Wasted overlay to a user's avatar |
@@ -141,6 +179,7 @@ All owner commands **only work inside the bot's Direct Messages** and are locked
 | `!blacklist add <user_id> [reason]` | Globally block a user from using any bot commands or confessions |
 | `!blacklist remove <user_id>` / `!unblacklist <user_id>` | Remove a user from the global blacklist |
 | `!blacklist list` | List all currently blacklisted users |
+| `!setship <user1_id> <user2_id> <0-100>` | Force-set (or overwrite) the persisted `/ship` compatibility percentage for two users |
 | `!r2stats` | View Cloudflare R2 bucket file counts and total storage usage |
 | `!servers` / `!channels <server_id>` | List all connected servers and text channel IDs |
 | `!sync` | Sync slash and context-menu commands globally with Discord |
@@ -151,14 +190,15 @@ All owner commands **only work inside the bot's Direct Messages** and are locked
 
 ```
 .
-├── bot.py              # Main bot entry point, confessions, help embed & global checks
-├── database.py         # Async SQLite helpers for confessions, ships & global blacklist
+├── bot.py                  # Main bot entry point, Jarvis prefix, confessions & help embeds
+├── database.py             # Async SQLite helpers for confessions, ships & global blacklist
 ├── cogs/
-│   ├── images.py       # Image manipulation commands (caption, gif & Convert to GIF context menu)
-│   ├── fun.py          # Tweet, petpet, amongus, wasted, horny, stupid, simpcard, ship, rizz, roast, animals & steal
-│   └── owner.py        # Owner-exclusive DM commands & incoming DM logger
+│   ├── images.py           # Image/GIF commands (caption, gif, clip & Convert to GIF context menu)
+│   ├── fun.py              # Tweet, Jarvis commands, anime reactions, Agify, MyMemory, PFP memes & fun
+│   └── owner.py            # Owner-exclusive DM commands, !setship & incoming DM logger
 ├── utils/
-│   └── r2.py           # Cloudflare R2 upload client & bucket storage analytics
+│   ├── image_worker.py     # Isolated memory- & timeout-capped Pillow subprocess worker
+│   └── r2.py               # Cloudflare R2 upload client & bucket storage analytics
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt

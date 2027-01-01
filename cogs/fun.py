@@ -1214,16 +1214,10 @@ class FunCog(commands.Cog):
         await interaction.followup.send(embed=embed, file=file)
 
     # ------------------------------------------------------------------
-    # 11. /wasted (Some Random API /canvas/overlay/wasted)
+    # 11. /wasted & hey Jarvis wasted (Some Random API /canvas/overlay/wasted)
     # ------------------------------------------------------------------
 
-    @app_commands.command(name="wasted", description="Apply the GTA Wasted overlay to a user's avatar")
-    @app_commands.describe(user="The user who got wasted (defaults to you)")
-    @app_commands.allowed_installs(guilds=True, users=True)
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def wasted_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
-        await interaction.response.defer()
-        target = user or interaction.user
+    async def _send_wasted(self, target: discord.User | discord.Member, send_func):
         av_url = self._get_png_avatar_url(target)
         api_url = f"https://api.some-random-api.com/canvas/overlay/wasted?{urllib.parse.urlencode({'avatar': av_url})}"
         img_bytes = await self._fetch_bytes(api_url)
@@ -1236,24 +1230,33 @@ class FunCog(commands.Cog):
         file = discord.File(fp=out, filename="wasted.png")
         embed = discord.Embed(title=f"💀 {target.display_name} got Wasted!", color=discord.Color.dark_red())
         embed.set_image(url="attachment://wasted.png")
-        await interaction.followup.send(embed=embed, file=file)
+        await send_func(embed=embed, file=file)
 
-    # ------------------------------------------------------------------
-    # 12. /horny (Some Random API /canvas/misc/horny)
-    # ------------------------------------------------------------------
-
-    @app_commands.command(name="horny", description="Grant a Horny License card to a user")
-    @app_commands.describe(user="The user to grant a horny license to (defaults to you)")
+    @app_commands.command(name="wasted", description="Apply the GTA Wasted overlay to a user's avatar")
+    @app_commands.describe(user="The user who got wasted (defaults to you)")
     @app_commands.allowed_installs(guilds=True, users=True)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def horny_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
+    async def wasted_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
         await interaction.response.defer()
-        target = user or interaction.user
+        await self._send_wasted(user or interaction.user, interaction.followup.send)
+
+    @commands.command(name="wasted", aliases=["waste"])
+    async def wasted_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Apply the GTA Wasted overlay (`hey Jarvis wasted @user` or reply)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_wasted(target, ctx.send)
+
+    # ------------------------------------------------------------------
+    # 12. /horny & hey Jarvis horny (Some Random API /canvas/misc/horny)
+    # ------------------------------------------------------------------
+
+    async def _send_horny(self, target: discord.User | discord.Member, send_func):
         av_url = self._get_png_avatar_url(target)
         api_url = f"https://api.some-random-api.com/canvas/misc/horny?{urllib.parse.urlencode({'avatar': av_url})}"
         img_bytes = await self._fetch_bytes(api_url)
         if not img_bytes:
-            await interaction.followup.send("⚠️ Failed to reach the image API. Please try again in a moment.")
+            await send_func("⚠️ Failed to reach the image API. Please try again in a moment.")
             return
 
         file = discord.File(fp=io.BytesIO(img_bytes), filename="horny.png")
@@ -1262,7 +1265,22 @@ class FunCog(commands.Cog):
             color=discord.Color.from_rgb(255, 105, 180),
         )
         embed.set_image(url="attachment://horny.png")
-        await interaction.followup.send(embed=embed, file=file)
+        await send_func(embed=embed, file=file)
+
+    @app_commands.command(name="horny", description="Grant a Horny License card to a user")
+    @app_commands.describe(user="The user to grant a horny license to (defaults to you)")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def horny_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
+        await interaction.response.defer()
+        await self._send_horny(user or interaction.user, interaction.followup.send)
+
+    @commands.command(name="horny", aliases=["horney"])
+    async def horny_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Grant a Horny License card (`hey Jarvis horny @user` or reply)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_horny(target, ctx.send)
 
     # ------------------------------------------------------------------
     # 13. /stupid (Some Random API /canvas/misc/its-so-stupid)
@@ -1297,21 +1315,15 @@ class FunCog(commands.Cog):
         await interaction.followup.send(embed=embed, file=file)
 
     # ------------------------------------------------------------------
-    # 14. /simpcard (Some Random API /canvas/misc/simpcard)
+    # 14. /simpcard & hey Jarvis simpcard (Some Random API /canvas/misc/simpcard)
     # ------------------------------------------------------------------
 
-    @app_commands.command(name="simpcard", description="Generate an official Simp Card for a user")
-    @app_commands.describe(user="The user to generate a Simp Card for (defaults to you)")
-    @app_commands.allowed_installs(guilds=True, users=True)
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def simpcard_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
-        await interaction.response.defer()
-        target = user or interaction.user
+    async def _send_simpcard(self, target: discord.User | discord.Member, send_func):
         av_url = self._get_png_avatar_url(target)
         api_url = f"https://api.some-random-api.com/canvas/misc/simpcard?{urllib.parse.urlencode({'avatar': av_url})}"
         img_bytes = await self._fetch_bytes(api_url)
         if not img_bytes:
-            await interaction.followup.send("⚠️ Failed to reach the image API. Please try again in a moment.")
+            await send_func("⚠️ Failed to reach the image API. Please try again in a moment.")
             return
 
         file = discord.File(fp=io.BytesIO(img_bytes), filename="simpcard.png")
@@ -1320,21 +1332,94 @@ class FunCog(commands.Cog):
             color=discord.Color.from_rgb(235, 69, 158),
         )
         embed.set_image(url="attachment://simpcard.png")
-        await interaction.followup.send(embed=embed, file=file)
+        await send_func(embed=embed, file=file)
+
+    @app_commands.command(name="simpcard", description="Generate an official Simp Card for a user")
+    @app_commands.describe(user="The user to generate a Simp Card for (defaults to you)")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def simpcard_slash(self, interaction: discord.Interaction, user: discord.User | None = None):
+        await interaction.response.defer()
+        await self._send_simpcard(user or interaction.user, interaction.followup.send)
+
+    @commands.command(name="simpcard", aliases=["simp"])
+    async def simpcard_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Grant an Official Simp Card (`hey Jarvis simpcard @user` or reply)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_simpcard(target, ctx.send)
 
     # ------------------------------------------------------------------
-    # 15. hey Jarvis slap / !slap / /slap (Random Anime Slap GIF)
+    # Shared target-user & owner helpers for Jarvis commands
     # ------------------------------------------------------------------
 
-    async def _get_anime_slap_gif(self) -> tuple[str | None, str | None]:
-        """Fetch a random SFW anime slap GIF URL (and optional anime title) with 3-way API fallback."""
-        providers = ["nekos_best", "otakugifs", "nekos_life"]
+    def _get_owner_id(self) -> int:
+        if self.bot.owner_id is not None:
+            return self.bot.owner_id
+        raw_owner = os.getenv("OWNER_ID", "762609713610620948").strip()
+        return int(raw_owner) if raw_owner.isdigit() else 762609713610620948
+
+    async def _resolve_target_user(
+        self,
+        ctx: commands.Context,
+        target_arg: str | None = None,
+        default_to_author: bool = False,
+    ) -> discord.User | discord.Member | None:
+        if ctx.message.mentions:
+            return ctx.message.mentions[0]
+
+        if target_arg:
+            id_match = re.search(r"([0-9]{15,22})", target_arg)
+            if id_match:
+                uid = int(id_match.group(1))
+                found = ctx.guild.get_member(uid) if ctx.guild else None
+                if found is None:
+                    found = self.bot.get_user(uid)
+                    if found is None:
+                        try:
+                            found = await self.bot.fetch_user(uid)
+                        except Exception:
+                            found = None
+                if found is not None:
+                    return found
+
+            cleaned = target_arg.strip().lower().rstrip(".!?")
+            if cleaned in ("me", "myself"):
+                return ctx.author
+
+        if ctx.message.reference:
+            try:
+                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+                return replied.author
+            except Exception:
+                pass
+
+        if target_arg and ctx.guild:
+            candidate = target_arg.strip()
+            if candidate.lower() not in ("them", "him", "her", "this", "that", "it", "guy", "person"):
+                found = ctx.guild.get_member_named(candidate)
+                if found is not None:
+                    return found
+
+        return ctx.author if default_to_author else None
+
+    # ------------------------------------------------------------------
+    # 15. Anime Actions (slap, blush, pat, bonk, hug, bite, yeet, kick)
+    # ------------------------------------------------------------------
+
+    async def _get_anime_action_gif(self, action: str) -> tuple[str | None, str | None]:
+        """Fetch a random SFW anime reaction GIF URL with multi-API fallback."""
+        providers = ["nekos_best"]
+        if action in ("slap", "blush", "pat", "hug", "bite"):
+            providers.append("otakugifs")
+        if action in ("slap", "pat", "hug"):
+            providers.append("nekos_life")
         random.shuffle(providers)
 
         for provider in providers:
             if provider == "nekos_best":
                 data = await self._fetch_json(
-                    "https://nekos.best/api/v2/slap",
+                    f"https://nekos.best/api/v2/{action}",
                     headers={"User-Agent": "ChaiDiscordBot/1.0"},
                 )
                 if isinstance(data, dict):
@@ -1344,11 +1429,11 @@ class FunCog(commands.Cog):
                         if url:
                             return url, results[0].get("anime_name")
             elif provider == "otakugifs":
-                data = await self._fetch_json("https://api.otakugifs.xyz/gif?reaction=slap")
+                data = await self._fetch_json(f"https://api.otakugifs.xyz/gif?reaction={action}")
                 if isinstance(data, dict) and data.get("url"):
                     return data["url"], None
             elif provider == "nekos_life":
-                data = await self._fetch_json("https://nekos.life/api/v2/img/slap")
+                data = await self._fetch_json(f"https://nekos.life/api/v2/img/{action}")
                 if isinstance(data, dict) and data.get("url"):
                     return data["url"], None
 
@@ -1361,10 +1446,7 @@ class FunCog(commands.Cog):
         gif_url: str,
         anime_name: str | None = None,
     ) -> discord.Embed:
-        owner_id = self.bot.owner_id
-        if owner_id is None:
-            raw_owner = os.getenv("OWNER_ID", "762609713610620948").strip()
-            owner_id = int(raw_owner) if raw_owner.isdigit() else 762609713610620948
+        owner_id = self._get_owner_id()
 
         if actor.id == target.id:
             desc = f"💥 **{actor.display_name}** slapped themselves! Why though?"
@@ -1387,39 +1469,13 @@ class FunCog(commands.Cog):
     @commands.command(name="slap")
     async def slap_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
         """Slap a user with a random anime slap GIF (`hey Jarvis slap @user` or `!slap @user`)."""
-        target: discord.User | discord.Member | None = None
-
-        if ctx.message.mentions:
-            target = ctx.message.mentions[0]
-        elif target_arg:
-            id_match = re.search(r"([0-9]{15,22})", target_arg)
-            if id_match:
-                uid = int(id_match.group(1))
-                target = ctx.guild.get_member(uid) if ctx.guild else None
-                if target is None:
-                    target = self.bot.get_user(uid)
-                    if target is None:
-                        try:
-                            target = await self.bot.fetch_user(uid)
-                        except Exception:
-                            target = None
-
-        if target is None and ctx.message.reference:
-            try:
-                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
-                target = replied.author
-            except Exception:
-                target = None
-
-        if target is None and target_arg and ctx.guild:
-            target = ctx.guild.get_member_named(target_arg.strip())
-
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=False)
         if target is None:
             await ctx.send("⚠️ Mention someone (e.g. `hey Jarvis slap @user`) or reply to their message!")
             return
 
         async with ctx.typing():
-            gif_url, anime_name = await self._get_anime_slap_gif()
+            gif_url, anime_name = await self._get_anime_action_gif("slap")
             if not gif_url:
                 await ctx.send("⚠️ Couldn't fetch an anime slap GIF right now. Try again in a moment!")
                 return
@@ -1433,7 +1489,7 @@ class FunCog(commands.Cog):
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def slap_slash(self, interaction: discord.Interaction, user: discord.User):
         await interaction.response.defer()
-        gif_url, anime_name = await self._get_anime_slap_gif()
+        gif_url, anime_name = await self._get_anime_action_gif("slap")
         if not gif_url:
             await interaction.followup.send("⚠️ Couldn't fetch an anime slap GIF right now. Try again in a moment!")
             return
@@ -1441,8 +1497,447 @@ class FunCog(commands.Cog):
         embed = self._build_slap_embed(interaction.user, user, gif_url, anime_name)
         await interaction.followup.send(embed=embed)
 
+    async def _run_targeted_anime_action(
+        self,
+        ctx: commands.Context,
+        action: str,
+        target_arg: str | None,
+        emoji: str,
+        verb_past: str,
+        self_text: str,
+        color: discord.Color,
+    ):
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=False)
+        if target is None:
+            await ctx.send(f"⚠️ Mention someone (e.g. `hey Jarvis {action} @user`) or reply to their message!")
+            return
+
+        async with ctx.typing():
+            gif_url, anime_name = await self._get_anime_action_gif(action)
+            if not gif_url:
+                await ctx.send(f"⚠️ Couldn't fetch an anime {action} GIF right now. Try again in a moment!")
+                return
+
+            if ctx.author.id == target.id:
+                desc = f"{emoji} **{ctx.author.display_name}** {self_text}"
+            else:
+                desc = f"{emoji} **{ctx.author.display_name}** {verb_past} {target.mention}!"
+
+            embed = discord.Embed(description=desc, color=color)
+            embed.set_image(url=gif_url)
+            if anime_name:
+                embed.set_footer(text=f"Anime: {anime_name}")
+            await ctx.send(embed=embed)
+
+    @commands.command(name="blush")
+    async def blush_prefix(self, ctx: commands.Context, *, _args: str | None = None):
+        """Send a random anime blush GIF (`hey Jarvis blush`)."""
+        async with ctx.typing():
+            gif_url, anime_name = await self._get_anime_action_gif("blush")
+            if not gif_url:
+                await ctx.send("⚠️ Couldn't fetch an anime blush GIF right now. Try again in a moment!")
+                return
+            embed = discord.Embed(
+                description=f"😳 **{ctx.author.display_name}** is blushing!",
+                color=discord.Color.from_rgb(255, 130, 171),
+            )
+            embed.set_image(url=gif_url)
+            if anime_name:
+                embed.set_footer(text=f"Anime: {anime_name}")
+            await ctx.send(embed=embed)
+
+    @commands.command(name="pat")
+    async def pat_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Give someone headpats (`hey Jarvis pat @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "pat", target_arg, "🫳", "patted", "patted themselves on the head!", discord.Color.gold()
+        )
+
+    @commands.command(name="bonk")
+    async def bonk_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Bonk a user (`hey Jarvis bonk @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "bonk", target_arg, "🔨", "bonked", "bonked themselves!", discord.Color.orange()
+        )
+
+    @commands.command(name="hug")
+    async def hug_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Hug a user (`hey Jarvis hug @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "hug", target_arg, "🫂", "hugged", "gave themselves a warm hug!", discord.Color.from_rgb(255, 150, 200)
+        )
+
+    @commands.command(name="bite")
+    async def bite_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Bite a user (`hey Jarvis bite @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "bite", target_arg, "🦷", "bit", "bit themselves! Ouch!", discord.Color.red()
+        )
+
+    @commands.command(name="yeet")
+    async def yeet_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Yeet a user (`hey Jarvis yeet @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "yeet", target_arg, "🚀", "yeeted", "yeeted themselves into orbit!", discord.Color.blurple()
+        )
+
+    @commands.command(name="kick")
+    async def kick_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Anime-kick a user (`hey Jarvis kick @user`)."""
+        await self._run_targeted_anime_action(
+            ctx, "kick", target_arg, "🦵", "kicked", "somehow kicked themselves!", discord.Color.dark_red()
+        )
+
     # ------------------------------------------------------------------
-    # 16. jarvis aurafarm & jarvis messi or ronaldo
+    # 16. Natural Jarvis phrases: `act cute`, `make them ...`, `give them ...`
+    # ------------------------------------------------------------------
+
+    @commands.command(name="act", aliases=["actcute"])
+    async def act_cute_prefix(self, ctx: commands.Context, *, rest: str = ""):
+        """Send a random cat picture (`hey Jarvis act cute`)."""
+        invoked = (ctx.invoked_with or "").lower()
+        if invoked != "actcute" and "cute" not in rest.lower():
+            return
+        async with ctx.typing():
+            url = await self._get_cat_url()
+            embed = discord.Embed(title="🐱 Meow~", color=discord.Color.from_rgb(255, 182, 193))
+            embed.set_image(url=url)
+            await ctx.send(embed=embed)
+
+    @commands.command(name="make")
+    async def jarvis_make_prefix(self, ctx: commands.Context, *, rest: str = ""):
+        """Natural Jarvis phrasing: `hey Jarvis make them horney / wasted / simpcard`."""
+        lowered = rest.lower()
+        target = await self._resolve_target_user(ctx, rest, default_to_author=True)
+
+        if "horny" in lowered or "horney" in lowered:
+            async with ctx.typing():
+                await self._send_horny(target, ctx.send)
+        elif "wasted" in lowered or "waste" in lowered:
+            async with ctx.typing():
+                await self._send_wasted(target, ctx.send)
+        elif "simp" in lowered:
+            async with ctx.typing():
+                await self._send_simpcard(target, ctx.send)
+
+    @commands.command(name="give")
+    async def jarvis_give_prefix(self, ctx: commands.Context, *, rest: str = ""):
+        """Natural Jarvis phrasing: `hey Jarvis give them a simp card / horny license / baguette`."""
+        lowered = rest.lower()
+        target = await self._resolve_target_user(ctx, rest, default_to_author=True)
+
+        if "simp" in lowered:
+            async with ctx.typing():
+                await self._send_simpcard(target, ctx.send)
+        elif "horny" in lowered or "horney" in lowered:
+            async with ctx.typing():
+                await self._send_horny(target, ctx.send)
+        elif "baguette" in lowered:
+            async with ctx.typing():
+                await self._send_nekobot_pfp(target, "baguette", "🥖 Baguette", ctx.send)
+
+    # ------------------------------------------------------------------
+    # 17. Age Guesser (https://agify.io) — /age & hey Jarvis age
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _clean_agify_name(raw: str) -> str:
+        """Extract a clean alphabetic first name for Agify from a Discord display name or input."""
+        words = re.findall(r"[A-Za-z]+", raw)
+        return words[0] if words else ""
+
+    async def _build_age_embed(self, query_name: str, display_label: str, avatar_url: str | None = None) -> discord.Embed:
+        clean = self._clean_agify_name(query_name)
+        if not clean:
+            raise ValueError("Couldn't find an alphabetic name to guess an age from. Try passing a first name!")
+
+        data = await self._fetch_json(f"https://api.agify.io/?{urllib.parse.urlencode({'name': clean})}")
+        if not isinstance(data, dict):
+            raise ValueError("Failed to reach Agify API right now. Try again in a moment!")
+
+        predicted_age = data.get("age")
+        sample_count = data.get("count", 0)
+
+        if predicted_age is None:
+            desc = (
+                f"Agify couldn't predict an age for **`{clean}`** (not enough data).\n"
+                "Try passing a common first name like `hey Jarvis age Alex`!"
+            )
+            color = discord.Color.light_grey()
+        else:
+            desc = (
+                f"🔮 Based on the name **`{clean}`**, I guess **{display_label}** is around **{predicted_age} years old**!"
+            )
+            color = discord.Color.teal()
+
+        embed = discord.Embed(
+            title="🎂 Age Guesser",
+            description=desc,
+            color=color,
+        )
+        if avatar_url:
+            embed.set_thumbnail(url=avatar_url)
+        embed.set_footer(text=f"Powered by agify.io • Sample size: {sample_count:,}")
+        return embed
+
+    @commands.command(name="age", aliases=["guess"])
+    async def age_prefix(self, ctx: commands.Context, *, arg: str | None = None):
+        """Guess a user's or name's age using Agify (`hey Jarvis age @user` or `hey Jarvis age Alex`)."""
+        invoked = (ctx.invoked_with or "").lower()
+        if invoked == "guess":
+            if not arg or "age" not in arg.lower():
+                return
+            arg = re.sub(r"\bage\b", "", arg, count=1, flags=re.IGNORECASE).strip() or None
+
+        target: discord.User | discord.Member | None = None
+        if ctx.message.mentions:
+            target = ctx.message.mentions[0]
+        elif arg:
+            id_match = re.search(r"([0-9]{15,22})", arg)
+            if id_match:
+                target = await self._resolve_target_user(ctx, arg, default_to_author=False)
+        elif ctx.message.reference:
+            target = await self._resolve_target_user(ctx, None, default_to_author=False)
+
+        if target is None and not arg:
+            target = ctx.author
+
+        async with ctx.typing():
+            try:
+                if target is not None:
+                    raw_name = self._clean_agify_name(target.display_name) or target.name
+                    embed = await self._build_age_embed(raw_name, target.display_name, target.display_avatar.url)
+                else:
+                    cleaned_arg = re.sub(r"^(?:of|for)\s+", "", arg.strip(), flags=re.IGNORECASE)
+                    embed = await self._build_age_embed(cleaned_arg, cleaned_arg)
+                await ctx.send(embed=embed)
+            except ValueError as e:
+                await ctx.send(f"⚠️ {e}")
+
+    @app_commands.command(name="age", description="Guess a user's or name's age using Agify")
+    @app_commands.describe(user="Discord user whose name to guess", name="Or enter a specific first name")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def age_slash(
+        self,
+        interaction: discord.Interaction,
+        user: discord.User | None = None,
+        name: str | None = None,
+    ):
+        await interaction.response.defer()
+        try:
+            if name:
+                embed = await self._build_age_embed(name, name, user.display_avatar.url if user else None)
+            else:
+                target = user or interaction.user
+                raw_name = self._clean_agify_name(target.display_name) or target.name
+                embed = await self._build_age_embed(raw_name, target.display_name, target.display_avatar.url)
+            await interaction.followup.send(embed=embed)
+        except ValueError as e:
+            await interaction.followup.send(f"⚠️ {e}")
+
+    # ------------------------------------------------------------------
+    # 18. Insult (Evil Insult API — Owner Protected) — /insult & hey Jarvis insult
+    # ------------------------------------------------------------------
+
+    def _build_insult_response(
+        self,
+        actor: discord.User | discord.Member,
+        target: discord.User | discord.Member,
+        insult: str,
+    ) -> tuple[str, discord.Embed]:
+        owner_id = self._get_owner_id()
+        if target.id == owner_id and actor.id != owner_id:
+            mention = actor.mention
+            desc = f"🛡️ Nice try! You can't insult my creator — {actor.mention}, {insult}"
+        else:
+            mention = target.mention
+            desc = f"💀 {target.mention}, {insult}"
+
+        embed = discord.Embed(
+            description=desc,
+            color=discord.Color.dark_orange(),
+        )
+        embed.set_footer(text=f"Requested by {actor.display_name}")
+        return mention, embed
+
+    @commands.command(name="insult")
+    async def insult_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Insult a user (`hey Jarvis insult @user` or reply — cannot be used on bot owner)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=False)
+        if target is None:
+            await ctx.send("⚠️ Mention someone (e.g. `hey Jarvis insult @user`) or reply to their message!")
+            return
+
+        async with ctx.typing():
+            insult = await self._get_roast_line()
+            mention, embed = self._build_insult_response(ctx.author, target, insult)
+            await ctx.send(content=mention, embed=embed)
+
+    @app_commands.command(name="insult", description="Send a savage insult to a user (protected against bot owner)")
+    @app_commands.describe(user="The user to insult")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def insult_slash(self, interaction: discord.Interaction, user: discord.User):
+        await interaction.response.defer()
+        insult = await self._get_roast_line()
+        mention, embed = self._build_insult_response(interaction.user, user, insult)
+        await interaction.followup.send(content=mention, embed=embed)
+
+    # ------------------------------------------------------------------
+    # 19. Translate (MyMemory API) — hey Jarvis translate that
+    # ------------------------------------------------------------------
+
+    LANG_ALIASES = {
+        "english": "en", "eng": "en",
+        "spanish": "es", "espanol": "es",
+        "french": "fr", "francais": "fr",
+        "german": "de", "deutsch": "de",
+        "italian": "it",
+        "portuguese": "pt",
+        "russian": "ru",
+        "japanese": "ja", "jp": "ja",
+        "korean": "ko", "kr": "ko",
+        "chinese": "zh", "mandarin": "zh",
+        "arabic": "ar",
+        "hindi": "hi",
+        "urdu": "ur",
+        "turkish": "tr",
+        "dutch": "nl",
+        "polish": "pl",
+        "indonesian": "id",
+        "vietnamese": "vi",
+        "thai": "th",
+    }
+
+    @commands.command(name="translate")
+    async def translate_prefix(self, ctx: commands.Context, *, arg: str | None = None):
+        """Reply to a message with `hey Jarvis translate that` (optionally `to <language>`)."""
+        target_lang = "en"
+        text_to_translate = ""
+
+        raw_arg = (arg or "").strip()
+        lang_match = re.search(r"\b(?:to|into)\s+([a-zA-Z-]{2,15})\s*[?!.]*$", raw_arg, flags=re.IGNORECASE)
+        if lang_match:
+            lang_token = lang_match.group(1).lower()
+            target_lang = self.LANG_ALIASES.get(lang_token, lang_token[:5])
+            raw_arg = raw_arg[: lang_match.start()].strip()
+
+        cleaned_arg = raw_arg.strip().rstrip(".!?").lower()
+        if ctx.message.reference and cleaned_arg in ("", "that", "this", "it"):
+            try:
+                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+                text_to_translate = replied.clean_content.strip()
+                if not text_to_translate and replied.embeds:
+                    for emb in replied.embeds:
+                        if emb.description:
+                            text_to_translate = emb.description.strip()
+                            break
+            except Exception:
+                text_to_translate = ""
+        else:
+            text_to_translate = raw_arg
+
+        if not text_to_translate:
+            await ctx.send("⚠️ Reply to a message with `hey Jarvis translate that` or type `hey Jarvis translate <text>`.")
+            return
+
+        async with ctx.typing():
+            query = text_to_translate[:500]
+            params = urllib.parse.urlencode({"q": query, "langpair": f"autodetect|{target_lang}"})
+            data = await self._fetch_json(f"https://api.mymemory.translated.net/get?{params}")
+
+            if not isinstance(data, dict) or not isinstance(data.get("responseData"), dict):
+                await ctx.send("⚠️ Couldn't reach the translation API right now. Try again in a moment!")
+                return
+
+            resp_data = data["responseData"]
+            translated = html.unescape(resp_data.get("translatedText") or "").strip()
+            detected = resp_data.get("detectedLanguage") or "auto"
+
+            if not translated or data.get("responseStatus") not in (200, "200", None):
+                await ctx.send("⚠️ Could not translate that text (try specifying a valid target language like `to english`).")
+                return
+
+            embed = discord.Embed(
+                title="🌐 Translation",
+                color=discord.Color.blue(),
+            )
+            embed.add_field(name=f"Original ({detected})", value=query[:1024], inline=False)
+            embed.add_field(name=f"Translated ({target_lang.upper()})", value=translated[:1024], inline=False)
+            embed.set_footer(text="Powered by MyMemory Translate")
+            await ctx.send(embed=embed)
+
+    # ------------------------------------------------------------------
+    # 20. NekoBot PFP Manipulation (baguette, deepfry, trash, threat)
+    # ------------------------------------------------------------------
+
+    async def _send_nekobot_pfp(
+        self,
+        target: discord.User | discord.Member,
+        gen_type: str,
+        title: str,
+        send_func,
+        custom_image_url: str | None = None,
+    ):
+        img_url = custom_image_url or self._get_png_avatar_url(target)
+        param_key = "image" if gen_type == "deepfry" else "url"
+        params = urllib.parse.urlencode({"type": gen_type, param_key: img_url})
+        data = await self._fetch_json(f"https://nekobot.xyz/api/imagegen?{params}")
+
+        if not isinstance(data, dict) or not data.get("success") or not data.get("message"):
+            await send_func("⚠️ Failed to generate that image right now. Please try again in a moment.")
+            return
+
+        embed = discord.Embed(title=title, color=discord.Color.blurple())
+        embed.set_image(url=data["message"])
+        await send_func(embed=embed)
+
+    @commands.command(name="baguette")
+    async def baguette_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Turn a user's PFP into a baguette meme (`hey Jarvis baguette @user`)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_nekobot_pfp(target, "baguette", f"🥖 {target.display_name} Baguette", ctx.send)
+
+    @commands.command(name="deepfry")
+    async def deepfry_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Deep-fry a user's PFP or a replied image (`hey Jarvis deepfry @user` or reply)."""
+        custom_img: str | None = None
+        if not ctx.message.mentions and ctx.message.reference:
+            try:
+                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+                if replied.attachments:
+                    custom_img = replied.attachments[0].url
+                elif replied.embeds:
+                    for emb in replied.embeds:
+                        if emb.image and emb.image.url:
+                            custom_img = emb.image.url
+                            break
+            except Exception:
+                pass
+
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        title = "🍟 Deep-Fried Image" if custom_img else f"🍟 Deep-Fried {target.display_name}"
+        async with ctx.typing():
+            await self._send_nekobot_pfp(target, "deepfry", title, ctx.send, custom_image_url=custom_img)
+
+    @commands.command(name="trash")
+    async def trash_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Put a user's PFP in the trash meme (`hey Jarvis trash @user`)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_nekobot_pfp(target, "trash", f"🗑️ {target.display_name}", ctx.send)
+
+    @commands.command(name="threat", aliases=["threats"])
+    async def threat_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
+        """Put a user's PFP in the '3 Biggest Threats' meme (`hey Jarvis threat @user`)."""
+        target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
+        async with ctx.typing():
+            await self._send_nekobot_pfp(target, "threats", f"⚠️ Biggest Threat: {target.display_name}", ctx.send)
+
+    # ------------------------------------------------------------------
+    # 21. jarvis aurafarm, hey Jarvis gujjar up & jarvis messi or ronaldo
     # ------------------------------------------------------------------
 
     @commands.command(name="aurafarm", aliases=["aura"])
