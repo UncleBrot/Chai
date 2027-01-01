@@ -1359,44 +1359,71 @@ class FunCog(commands.Cog):
         raw_owner = os.getenv("OWNER_ID", "762609713610620948").strip()
         return int(raw_owner) if raw_owner.isdigit() else 762609713610620948
 
+    async def _get_replied_message(self, ctx: commands.Context) -> discord.Message | None:
+        """Return the replied-to Message, using Discord's resolved cache before falling back to fetch."""
+        ref = ctx.message.reference
+        if ref is None:
+            return None
+        if isinstance(ref.resolved, discord.Message):
+            return ref.resolved
+        if ref.message_id is None:
+            return None
+        try:
+            return await ctx.channel.fetch_message(ref.message_id)
+        except Exception:
+            return None
+
+    async def _fetch_user_by_id(self, ctx: commands.Context, uid: int) -> discord.User | discord.Member | None:
+        found = ctx.guild.get_member(uid) if ctx.guild else None
+        if found is None:
+            found = self.bot.get_user(uid)
+        if found is None:
+            try:
+                found = await self.bot.fetch_user(uid)
+            except Exception:
+                return None
+        return found
+
     async def _resolve_target_user(
         self,
         ctx: commands.Context,
         target_arg: str | None = None,
         default_to_author: bool = False,
     ) -> discord.User | discord.Member | None:
-        if ctx.message.mentions:
-            return ctx.message.mentions[0]
-
+        # 1. Explicit @mention or raw user ID typed in the command text takes highest priority
         if target_arg:
-            id_match = re.search(r"([0-9]{15,22})", target_arg)
-            if id_match:
-                uid = int(id_match.group(1))
-                found = ctx.guild.get_member(uid) if ctx.guild else None
-                if found is None:
-                    found = self.bot.get_user(uid)
-                    if found is None:
-                        try:
-                            found = await self.bot.fetch_user(uid)
-                        except Exception:
-                            found = None
+            explicit_mention = USER_MENTION_RE.search(target_arg)
+            if explicit_mention:
+                found = await self._fetch_user_by_id(ctx, int(explicit_mention.group(1)))
                 if found is not None:
                     return found
 
-            cleaned = target_arg.strip().lower().rstrip(".!?")
-            if cleaned in ("me", "myself"):
+            id_match = re.search(r"([0-9]{15,22})", target_arg)
+            if id_match:
+                found = await self._fetch_user_by_id(ctx, int(id_match.group(1)))
+                if found is not None:
+                    return found
+
+            if re.search(r"\b(?:me|myself)\b", target_arg, flags=re.IGNORECASE):
                 return ctx.author
 
-        if ctx.message.reference:
-            try:
-                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
-                return replied.author
-            except Exception:
-                pass
+        # 2. Replying to someone's message automatically targets the replied message's author
+        #    (works whether Discord's reply ping is ON or OFF, and with pronouns like "them/him/her")
+        replied = await self._get_replied_message(ctx)
+        if replied is not None:
+            return replied.author
 
+        # 3. Fallback to any message mention
+        if ctx.message.mentions:
+            return ctx.message.mentions[0]
+
+        # 4. Try matching a guild member name if non-filler text was passed
         if target_arg and ctx.guild:
             candidate = target_arg.strip()
-            if candidate.lower() not in ("them", "him", "her", "this", "that", "it", "guy", "person"):
+            if candidate.lower() not in (
+                "them", "him", "her", "this", "that", "it", "guy", "person",
+                "this guy", "that guy", "this person", "that person", "bro",
+            ):
                 found = ctx.guild.get_member_named(candidate)
                 if found is not None:
                     return found
@@ -1606,7 +1633,7 @@ class FunCog(commands.Cog):
 
     @commands.command(name="make")
     async def jarvis_make_prefix(self, ctx: commands.Context, *, rest: str = ""):
-        """Natural Jarvis phrasing: `hey Jarvis make them horney / wasted / simpcard`."""
+        """Natural Jarvis phrasing: `hey Jarvis make them horney / wasted / simpcard / trash / threat / deepfry`."""
         lowered = rest.lower()
         target = await self._resolve_target_user(ctx, rest, default_to_author=True)
 
@@ -1619,6 +1646,18 @@ class FunCog(commands.Cog):
         elif "simp" in lowered:
             async with ctx.typing():
                 await self._send_simpcard(target, ctx.send)
+        elif "trash" in lowered:
+            async with ctx.typing():
+                await self._send_nekobot_pfp(target, "trash", f"🗑️ {target.display_name}", ctx.send)
+        elif "threat" in lowered:
+            async with ctx.typing():
+                await self._send_nekobot_pfp(target, "threats", f"⚠️ Biggest Threat: {target.display_name}", ctx.send)
+        elif "deepfry" in lowered or "deep fry" in lowered:
+            async with ctx.typing():
+                await self._send_nekobot_pfp(target, "deepfry", f"🍟 Deep-Fried {target.display_name}", ctx.send)
+        elif "baguette" in lowered:
+            async with ctx.typing():
+                await self._send_nekobot_pfp(target, "baguette", f"🥖 {target.display_name} Baguette", ctx.send)
 
     @commands.command(name="give")
     async def jarvis_give_prefix(self, ctx: commands.Context, *, rest: str = ""):
@@ -1653,14 +1692,13 @@ class FunCog(commands.Cog):
 
         data = await self._fetch_json(f"https://api.agify.io/?{urllib.parse.urlencode({'name': clean})}")
         if not isinstance(data, dict):
-            raise ValueError("Failed to reach Agify API right now. Try again in a moment!")
+            raise ValueError("Couldn't predict an age right now. Try again in a moment!")
 
         predicted_age = data.get("age")
-        sample_count = data.get("count", 0)
 
         if predicted_age is None:
             desc = (
-                f"Agify couldn't predict an age for **`{clean}`** (not enough data).\n"
+                f"Couldn't predict an age for **`{clean}`** (not enough data).\n"
                 "Try passing a common first name like `hey Jarvis age Alex`!"
             )
             color = discord.Color.light_grey()
@@ -1677,29 +1715,35 @@ class FunCog(commands.Cog):
         )
         if avatar_url:
             embed.set_thumbnail(url=avatar_url)
-        embed.set_footer(text=f"Powered by agify.io • Sample size: {sample_count:,}")
         return embed
 
     @commands.command(name="age", aliases=["guess"])
     async def age_prefix(self, ctx: commands.Context, *, arg: str | None = None):
-        """Guess a user's or name's age using Agify (`hey Jarvis age @user` or `hey Jarvis age Alex`)."""
+        """Guess a user's or name's age (`hey Jarvis age @user`, reply, or `hey Jarvis age Alex`)."""
         invoked = (ctx.invoked_with or "").lower()
         if invoked == "guess":
             if not arg or "age" not in arg.lower():
                 return
             arg = re.sub(r"\bage\b", "", arg, count=1, flags=re.IGNORECASE).strip() or None
 
-        target: discord.User | discord.Member | None = None
-        if ctx.message.mentions:
-            target = ctx.message.mentions[0]
-        elif arg:
-            id_match = re.search(r"([0-9]{15,22})", arg)
-            if id_match:
-                target = await self._resolve_target_user(ctx, arg, default_to_author=False)
-        elif ctx.message.reference:
-            target = await self._resolve_target_user(ctx, None, default_to_author=False)
+        cleaned_for_check = re.sub(
+            r"^(?:of|for)\s+", "", (arg or "").strip(), flags=re.IGNORECASE
+        ).strip().rstrip(".!?").lower()
+        pronoun_fillers = {
+            "", "them", "him", "her", "their", "his", "this", "that", "it",
+            "this guy", "that guy", "this person", "that person", "bro",
+        }
 
-        if target is None and not arg:
+        target: discord.User | discord.Member | None = None
+        if arg and (USER_MENTION_RE.search(arg) or re.search(r"([0-9]{15,22})", arg)):
+            target = await self._resolve_target_user(ctx, arg, default_to_author=False)
+        elif arg and re.search(r"\b(?:me|my|myself)\b", cleaned_for_check):
+            target = ctx.author
+        elif ctx.message.reference and cleaned_for_check in pronoun_fillers:
+            replied = await self._get_replied_message(ctx)
+            if replied is not None:
+                target = replied.author
+        elif not arg:
             target = ctx.author
 
         async with ctx.typing():
@@ -1708,13 +1752,13 @@ class FunCog(commands.Cog):
                     raw_name = self._clean_agify_name(target.display_name) or target.name
                     embed = await self._build_age_embed(raw_name, target.display_name, target.display_avatar.url)
                 else:
-                    cleaned_arg = re.sub(r"^(?:of|for)\s+", "", arg.strip(), flags=re.IGNORECASE)
+                    cleaned_arg = re.sub(r"^(?:of|for)\s+", "", (arg or "").strip(), flags=re.IGNORECASE)
                     embed = await self._build_age_embed(cleaned_arg, cleaned_arg)
                 await ctx.send(embed=embed)
             except ValueError as e:
                 await ctx.send(f"⚠️ {e}")
 
-    @app_commands.command(name="age", description="Guess a user's or name's age using Agify")
+    @app_commands.command(name="age", description="Guess a user's or name's age")
     @app_commands.describe(user="Discord user whose name to guess", name="Or enter a specific first name")
     @app_commands.allowed_installs(guilds=True, users=True)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -1865,7 +1909,6 @@ class FunCog(commands.Cog):
             )
             embed.add_field(name=f"Original ({detected})", value=query[:1024], inline=False)
             embed.add_field(name=f"Translated ({target_lang.upper()})", value=translated[:1024], inline=False)
-            embed.set_footer(text="Powered by MyMemory Translate")
             await ctx.send(embed=embed)
 
     # ------------------------------------------------------------------
@@ -1904,9 +1947,12 @@ class FunCog(commands.Cog):
     async def deepfry_prefix(self, ctx: commands.Context, *, target_arg: str | None = None):
         """Deep-fry a user's PFP or a replied image (`hey Jarvis deepfry @user` or reply)."""
         custom_img: str | None = None
-        if not ctx.message.mentions and ctx.message.reference:
-            try:
-                replied = await ctx.channel.fetch_message(ctx.message.reference.message_id)
+        has_explicit_target = bool(
+            target_arg and (USER_MENTION_RE.search(target_arg) or re.search(r"([0-9]{15,22})", target_arg))
+        )
+        if not has_explicit_target:
+            replied = await self._get_replied_message(ctx)
+            if replied is not None:
                 if replied.attachments:
                     custom_img = replied.attachments[0].url
                 elif replied.embeds:
@@ -1914,8 +1960,6 @@ class FunCog(commands.Cog):
                         if emb.image and emb.image.url:
                             custom_img = emb.image.url
                             break
-            except Exception:
-                pass
 
         target = await self._resolve_target_user(ctx, target_arg, default_to_author=True)
         title = "🍟 Deep-Fried Image" if custom_img else f"🍟 Deep-Fried {target.display_name}"

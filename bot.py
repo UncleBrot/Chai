@@ -683,7 +683,7 @@ def build_public_help_embed() -> discord.Embed:
         name="🎉 Fun, Social & Utilities (Works Anywhere)",
         value=(
             "`/ship <user1> [user2]` — Check compatibility between two users (permanently saved!)\n"
-            "`/age [user] [name]` — Guess a user's or name's age via Agify *(also `hey Jarvis age`)*\n"
+            "`/age [user] [name]` — Guess a user's or name's age *(also `hey Jarvis age`)*\n"
             "`/insult <user>` • `/roast <user>` • `/rizz <user>` — Insults, roasts & pickup lines\n"
             "`/slap <user>` — Anime slap GIF *(plus `hey Jarvis`: `blush`, `pat`, `bonk`, `hug`, `bite`, `yeet`, `kick`)*\n"
             "`hey Jarvis translate that [to lang]` — Translate any replied message\n"
@@ -712,7 +712,7 @@ def build_jarvis_help_embed() -> discord.Embed:
             "`hey Jarvis tweet that` — Turn a replied message into a Tweet\n"
             "`hey Jarvis caption that <text>` — Add a caption bar to a replied image/GIF\n"
             "`hey Jarvis translate that [to lang]` — Translate a replied message\n"
-            "`hey Jarvis age [@user | name]` — Guess someone's age (Agify)"
+            "`hey Jarvis age [@user | name]` — Guess someone's age"
         ),
         inline=False,
     )
